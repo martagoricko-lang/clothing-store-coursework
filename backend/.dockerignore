@@ -1,0 +1,6 @@
+﻿node_modules
+.env
+*.dump
+*.log
+index.backup.js
+check-*.js

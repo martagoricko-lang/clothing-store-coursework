@@ -124,8 +124,8 @@ app.get("/api/products", async (req, res) => {
       .select(
         "p.product_id",
         "p.product_name",
-        "p.product_description",
         "p.product_price",
+        "p.is_available",
         "c.category_id",
         "c.category_name",
         db.raw(`
@@ -145,6 +145,9 @@ app.get("/api/products", async (req, res) => {
       )
       .groupBy(
         "p.product_id",
+        "p.product_name",
+        "p.product_price",
+        "p.is_available",
         "c.category_id",
         "c.category_name",
       )
@@ -329,10 +332,8 @@ app.post("/api/orders", async (req, res) => {
     // Транзакція
     const fullOrder = await db.transaction(async (trx) => {
       // Перевірка існування клієнта
-      // deleted_at не використовуємо, оскільки такого стовпця немає
       const customer = await trx("customer")
       .where("customer_id", Number(customer_id))
-      .whereNull("deleted_at")
       .first("customer_id");
 
       if (!customer) {
@@ -350,6 +351,7 @@ app.post("/api/orders", async (req, res) => {
             "pi.product_item_stock_quantity",
             "p.product_price",
             "p.product_name",
+            "p.is_available",
           )
           .where("pi.product_item_id", Number(item.product_item_id))
           .forUpdate("pi")
@@ -360,7 +362,11 @@ app.post("/api/orders", async (req, res) => {
             `Варіант товару ID ${item.product_item_id} не знайдено`,
           );
         }
-
+        if (!product.is_available) {
+          throw new Error(
+            `Товар "${product.product_name}" наразі недоступний для замовлення`,
+          );
+        }
         const quantity = Number(item.quantity);
         const availableStock = Number(
           product.product_item_stock_quantity,
@@ -407,7 +413,6 @@ app.post("/api/orders", async (req, res) => {
         .insert({
           customer_id: Number(customer_id),
           order_status: "Processing",
-          order_price: totalPrice,
         })
         .returning("order_id");
 
