@@ -439,3 +439,121 @@ test("DELETE /api/orders видаляє скасоване замовлення 
     }
   }
 });
+test("PATCH /api/orders/:id/status повертає товар на склад лише один раз", async () => {
+  let orderId;
+  let initialStock;
+
+  try {
+    // Запам'ятовуємо початкову кількість товару.
+    const productItem = await db("product_item")
+      .where("product_item_id", 1)
+      .first("product_item_stock_quantity");
+
+    assert.ok(productItem);
+    initialStock = Number(productItem.product_item_stock_quantity);
+
+    // Створюємо тимчасове замовлення.
+    const [newOrder] = await db("order")
+      .insert({
+        customer_id: 3,
+        order_status: "Processing",
+      })
+      .returning("order_id");
+
+    orderId = newOrder.order_id;
+
+    // Додаємо до нього два товари.
+    await db("order_item").insert({
+      order_id: orderId,
+      product_item_id: 1,
+      order_item_quantity: 2,
+      order_item_unit_price: 100,
+    });
+
+    // Імітуємо списання товару під час оформлення замовлення.
+    await db("product_item")
+      .where("product_item_id", 1)
+      .decrement("product_item_stock_quantity", 2);
+
+    // Перше скасування.
+    const firstResponse = await fetch(
+      baseUrl + `/api/orders/${orderId}/status`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Cancelled" }),
+      }
+    );
+
+    assert.equal(firstResponse.status, 200);
+
+    let stock = await db("product_item")
+      .where("product_item_id", 1)
+      .first("product_item_stock_quantity");
+
+    assert.equal(
+      Number(stock.product_item_stock_quantity),
+      initialStock
+    );
+
+    // Повторне скасування не повинно повертати товар знову.
+    const secondResponse = await fetch(
+      baseUrl + `/api/orders/${orderId}/status`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Cancelled" }),
+      }
+    );
+
+    assert.equal(secondResponse.status, 200);
+
+    stock = await db("product_item")
+      .where("product_item_id", 1)
+      .first("product_item_stock_quantity");
+
+    assert.equal(
+      Number(stock.product_item_stock_quantity),
+      initialStock
+    );
+
+    // Видалення скасованого замовлення не повинно змінити залишок.
+    const deleteResponse = await fetch(
+      baseUrl + `/api/orders/${orderId}`,
+      { method: "DELETE" }
+    );
+
+    assert.equal(deleteResponse.status, 200);
+
+    stock = await db("product_item")
+      .where("product_item_id", 1)
+      .first("product_item_stock_quantity");
+
+    assert.equal(
+      Number(stock.product_item_stock_quantity),
+      initialStock
+    );
+
+    // Замовлення після видалення більше не існує.
+    const deletedOrder = await db("order")
+      .where("order_id", orderId)
+      .first();
+
+    assert.equal(deletedOrder, undefined);
+  } finally {
+    // Очищення тимчасових записів і відновлення залишку.
+    if (orderId !== undefined) {
+      await db("payment").where("order_id", orderId).del();
+      await db("order_item").where("order_id", orderId).del();
+      await db("order").where("order_id", orderId).del();
+    }
+
+    if (initialStock !== undefined) {
+      await db("product_item")
+        .where("product_item_id", 1)
+        .update({
+          product_item_stock_quantity: initialStock,
+        });
+    }
+  }
+});

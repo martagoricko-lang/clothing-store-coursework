@@ -461,7 +461,6 @@ app.patch("/api/orders/:id/status", async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
-
     const orderId = Number(id);
 
     // Перевірка ID замовлення
@@ -497,6 +496,34 @@ app.patch("/api/orders/:id/status", async (req, res) => {
         );
       }
 
+      if (
+        current.order_status === "Cancelled" &&
+        status !== "Cancelled"
+      ) {
+        throw new Error(
+          "Неможливо змінити статус скасованого замовлення",
+        );
+      }
+
+      // Повернення товарів на склад при першому скасуванні
+      if (
+        status === "Cancelled" &&
+        current.order_status !== "Cancelled"
+      ) {
+        const items = await trx("order_item")
+          .select("product_item_id", "order_item_quantity")
+          .where("order_id", orderId);
+
+        for (const item of items) {
+          await trx("product_item")
+            .where("product_item_id", item.product_item_id)
+            .increment(
+              "product_item_stock_quantity",
+              item.order_item_quantity,
+            );
+        }
+      }
+
       // Оновлення статусу
       const [updated] = await trx("order")
         .where("order_id", orderId)
@@ -520,7 +547,9 @@ app.patch("/api/orders/:id/status", async (req, res) => {
 
     if (
       err.message ===
-      "Неможливо змінити статус уже доставленого замовлення"
+        "Неможливо змінити статус уже доставленого замовлення" ||
+      err.message ===
+        "Неможливо змінити статус скасованого замовлення"
     ) {
       return res.status(400).json({
         error: err.message,
