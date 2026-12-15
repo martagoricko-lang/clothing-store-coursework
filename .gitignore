@@ -1,3 +1,11 @@
 node_modules/
 .env
 .DS_Store
+
+# Local backups and temporary development files
+*.dump
+/backend/*.sql
+/backend/*.backup.js
+/backend/check-*.js
+/backend/create-test-db.js
+/backend/schema_diff.txt
