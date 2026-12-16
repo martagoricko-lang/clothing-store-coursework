@@ -4,7 +4,7 @@
 
 ## Опис проєкту
 
-Цей проєкт — серверна частина інформаційної системи інтернет-магазину одягу. Застосунок забезпечує взаємодію з базою даних PostgreSQL через REST API.
+Цей проєкт — частина інформаційної системи інтернет-магазину одягу. Застосунок забезпечує взаємодію з базою даних PostgreSQL через REST API.
 
 Основна мета — реалізувати роботу з каталогом товарів, покупцями, замовленнями, оплатами та аналітичними даними.
 
@@ -20,26 +20,40 @@
 ## Структура проєкту
 
 clothing-store-coursework/
+│
 ├── backend/
 │   ├── config/
 │   │   └── database.js
+│   ├── controllers/
+│   │   ├── analyticsController.js
+│   │   ├── customerController.js
+│   │   ├── metaController.js
+│   │   ├── orderController.js
+│   │   └── productController.js
 │   ├── migrations/
+│   ├── repositories/
+│   │   ├── analyticsRepository.js
+│   │   ├── customerRepository.js
+│   │   ├── metaRepository.js
+│   │   ├── orderRepository.js
+│   │   └── productRepository.js
+│   ├── routes/
+│   │   ├── analyticsRoutes.js
+│   │   ├── customerRoutes.js
+│   │   ├── metaRoutes.js
+│   │   ├── orderRoutes.js
+│   │   └── productRoutes.js
+│   ├── services/
+│   │   ├── customerService.js
+│   │   ├── orderService.js
+│   │   └── productService.js
 │   ├── tests/
-│   ├── .dockerignore
-│   ├── Dockerfile
 │   ├── app.js
-│   ├── index.js
-│   ├── knexfile.js
-│   ├── package.json
-│   └── package-lock.json
-├── database/
-│   ├── schema.sql
-│   └── README.md
+│   └── ...
+│
 ├── frontend/
-├── docker-compose.yml
-├── .gitignore
-└── README.md
-
+├── README.md
+└── ...
 
 Маршрути API реалізовані в backend/app.js.
 
@@ -203,7 +217,8 @@ npm test
 - Customer — покупці;
 - Order — замовлення;
 - OrderItem — позиції замовлення;
-- Payment — оплати.
+- Payment — оплати;
+- Review - відкуки покупців.
 
 Структура бази даних зберігається у файлі database/schema.sql.
 
